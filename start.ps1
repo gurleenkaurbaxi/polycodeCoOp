@@ -16,7 +16,7 @@ Write-Host ""
 
 # ── Terminal 1: Module 1 — gRPC server (port 50051) ──────────────────────────
 Start-Process powershell -ArgumentList "-NoExit", "-Command",
-    "Set-Location '$root'; Write-Host '[Module 1] gRPC server on :50051' -ForegroundColor Green; python test_integration_v3.py"
+    "Set-Location '$root'; Write-Host '[Module 1] gRPC server on :50051' -ForegroundColor Green; py -3.12 test_integration_v3.py"
 
 Start-Sleep -Seconds 2
 
@@ -26,9 +26,9 @@ Start-Process powershell -ArgumentList "-NoExit", "-Command",
 
 Start-Sleep -Seconds 1
 
-# ── Terminal 3: Chatbot — FastAPI (port 8080) ─────────────────────────────────
+# ── Terminal 3: Chatbot — FastAPI + Groq (port 8080, CHATBOT_GROQ_API_KEY in chatbot/.env)
 Start-Process powershell -ArgumentList "-NoExit", "-Command",
-    "Set-Location '$root\chatbot'; `$env:GROQ_API_KEY = '$env:GROQ_API_KEY'; `$env:PYTHONPATH = '.'; Write-Host '[Chatbot] on :8080' -ForegroundColor Green; uvicorn main:app --reload --port 8080"
+    "Set-Location '$root\chatbot'; `$env:GROQ_API_KEY = '$env:GROQ_API_KEY'; `$env:PYTHONPATH = '.'; Write-Host '[Chatbot] on :8080' -ForegroundColor Green; py -3.12 -m uvicorn main:app --port 8080"
 
 Start-Sleep -Seconds 1
 

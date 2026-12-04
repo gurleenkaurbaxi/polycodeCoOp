@@ -37,17 +37,18 @@ app.add_middleware(
 @app.on_event("startup")
 async def startup():
     api_server_addr = os.getenv("API_SERVER_ADDR", "http://127.0.0.1:3000")
-    groq_key        = os.getenv("GROQ_API_KEY")
-
+    # The chatbot has its own Groq key so chat traffic doesn't eat into the
+    # per-minute token budget the api_server uses for AI fix suggestions.
+    groq_key = os.getenv("CHATBOT_GROQ_API_KEY") or os.getenv("GROQ_API_KEY")
     if not groq_key:
-        raise RuntimeError("GROQ_API_KEY is not set in .env")
+        raise RuntimeError("CHATBOT_GROQ_API_KEY is not set in chatbot/.env")
 
     app.state.grpc_client = AnalysisClient(api_server_addr)
     app.state.llm_client  = Groq(api_key=groq_key)
     app.state.store       = ConversationStore()
 
     print(f"[chatbot] Connected to api_server at {api_server_addr}")
-    print(f"[chatbot] Groq client ready")
+    print("[chatbot] Groq client ready")
     print(f"[chatbot] Listening on http://0.0.0.0:8080")
 
 

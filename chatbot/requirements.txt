@@ -1,4 +1,4 @@
-fastapi
+fastapi>=0.115,<0.131  # 0.150+ ships OpenTelemetry hooks that crash with opentelemetry-api 1.46
 uvicorn[standard]
 groq
 httpx

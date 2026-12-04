@@ -1,6 +1,6 @@
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Optional
+from typing import Any, Optional
 import uuid
 
 
@@ -9,7 +9,7 @@ class Conversation:
     id:           str
     file_path:    Optional[str]        # locked at creation; None = codebase-wide
     messages:     list                 # [{"role": "user"|"assistant", "content": str}]
-    context_json: dict                 # Module 3 analysis — fetched once, reused every turn
+    context_json: Any                  # CodeIndex built from the analysis result, reused every turn
     created_at:   datetime = field(default_factory=datetime.utcnow)
     last_active:  datetime = field(default_factory=datetime.utcnow)
 
@@ -18,7 +18,7 @@ class ConversationStore:
     def __init__(self):
         self._store: dict[str, Conversation] = {}
 
-    def create(self, file_path: Optional[str], context_json: dict) -> Conversation:
+    def create(self, file_path: Optional[str], context_json: Any) -> Conversation:
         conv = Conversation(
             id=str(uuid.uuid4()),
             file_path=file_path,

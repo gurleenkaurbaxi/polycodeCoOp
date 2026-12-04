@@ -2,7 +2,6 @@ import { useState } from "react";
 import MainPanel from "./MainPanel";
 import CodeInputPanel from "./CodeInputPanel";
 import LandingPage from "./LandingPage";
-// import ChatBox from "./ChatBox";  // chat panel disabled below
 import type { AnalysisResult } from "../types";
 
 export default function AppShell() {
@@ -23,10 +22,6 @@ export default function AppShell() {
             onError={setError}
           />
         </div>
-        {/*<div className="sidebar-bottom">
-          <ChatBox result={result} />
-        </div>*/}
-
       </aside>
       <MainPanel result={result} loading={loading} error={error} />
     </div>

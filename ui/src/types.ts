@@ -49,8 +49,17 @@ export interface AnalysisStats {
   cap: number;
 }
 
+export interface SourceFile {
+  path: string;
+  full_path: string;
+  language: string;
+  content: string;
+}
+
 export interface AnalysisResult {
   ir: IRGraph;
   suggestions: Suggestion[];
   stats: AnalysisStats;
+  sources?: SourceFile[];
+  readme?: string | null;
 }

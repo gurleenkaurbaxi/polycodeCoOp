@@ -56,12 +56,30 @@ pub struct AnalysisStats {
     pub cap: usize,
 }
 
+/// Source text of one analysed file, so the chatbot can answer questions
+/// about the actual code (the temp dir is gone once the request ends).
+#[derive(Serialize)]
+pub struct SourceFile {
+    /// Path relative to the repo root / upload dir, with forward slashes.
+    pub path: String,
+    /// Path exactly as it appears in the IR node metadata.
+    pub full_path: String,
+    pub language: String,
+    pub content: String,
+}
+
 #[derive(Serialize)]
 pub struct AnalysisResponse {
     pub ir: Value,
     pub suggestions: Vec<Suggestion>,
     pub stats: AnalysisStats,
+    pub sources: Vec<SourceFile>,
+    pub readme: Option<String>,
 }
+
+const MAX_SOURCE_BYTES: usize = 200_000;
+const MAX_TOTAL_SOURCE_BYTES: usize = 4_000_000;
+const MAX_README_BYTES: usize = 20_000;
 
 // ── Request types ─────────────────────────────────────────────────────────────
 
@@ -153,7 +171,8 @@ async fn analyze_repo(
     let files = find_source_files(tmp.path());
     info!("Found {} source files", files.len());
 
-    let response = run_pipeline(&state, files, &req.url, req.max_fixes).await?;
+    let mut response = run_pipeline(&state, files, tmp.path(), &req.url, req.max_fixes).await?;
+    response.readme = read_readme(tmp.path());
     Ok(Json(response))
 }
 
@@ -194,7 +213,7 @@ async fn analyze_files(
     };
 
     let max_fixes = default_max_fixes();
-    let response = run_pipeline(&state, saved, &source, max_fixes).await?;
+    let response = run_pipeline(&state, saved, tmp.path(), &source, max_fixes).await?;
     Ok(Json(response))
 }
 
@@ -203,6 +222,7 @@ async fn analyze_files(
 async fn run_pipeline(
     state: &AppState,
     files: Vec<PathBuf>,
+    root: &Path,
     source: &str,
     max_fixes: usize,
 ) -> Result<AnalysisResponse> {
@@ -216,6 +236,8 @@ async fn run_pipeline(
                 total_findings: 0,
                 cap: max_fixes,
             },
+            sources: Vec::new(),
+            readme: None,
         });
     }
 
@@ -226,13 +248,29 @@ async fn run_pipeline(
 
     // Parse each file via Module 1
     let mut processed: Vec<String> = Vec::new();
+    let mut sources: Vec<SourceFile> = Vec::new();
+    let mut source_bytes = 0usize;
     for path in &files {
         let path_str = path.to_string_lossy().to_string();
         let lang = match detect_language(&path_str) {
             Ok(l) => l.as_str().to_string(),
             Err(_) => continue,
         };
-        if ir_client.monitor_file(path_str.clone(), lang).await.is_ok() {
+        if ir_client.monitor_file(path_str.clone(), lang.clone()).await.is_ok() {
+            if let Ok(bytes) = std::fs::read(path) {
+                if bytes.len() <= MAX_SOURCE_BYTES
+                    && source_bytes + bytes.len() <= MAX_TOTAL_SOURCE_BYTES
+                {
+                    source_bytes += bytes.len();
+                    let rel = path.strip_prefix(root).unwrap_or(path);
+                    sources.push(SourceFile {
+                        path: rel.to_string_lossy().replace('\\', "/"),
+                        full_path: path_str.clone(),
+                        language: lang,
+                        content: String::from_utf8_lossy(&bytes).into_owned(),
+                    });
+                }
+            }
             processed.push(path_str);
         }
     }
@@ -329,6 +367,8 @@ async fn run_pipeline(
             total_findings,
             cap: max_fixes,
         },
+        sources,
+        readme: None,
     })
 }
 
@@ -458,6 +498,18 @@ fn clone_repo(url: &str, dest: &Path) -> Result<()> {
         anyhow::bail!("`git clone {}` failed (exit {:?})", url, status.code());
     }
     Ok(())
+}
+
+fn read_readme(dir: &Path) -> Option<String> {
+    let entry = std::fs::read_dir(dir).ok()?.flatten().find(|e| {
+        e.file_name()
+            .to_str()
+            .map(|n| n.to_lowercase().starts_with("readme"))
+            .unwrap_or(false)
+    })?;
+    let bytes = std::fs::read(entry.path()).ok()?;
+    let text = String::from_utf8_lossy(&bytes[..bytes.len().min(MAX_README_BYTES)]).into_owned();
+    Some(text)
 }
 
 fn find_source_files(dir: &Path) -> Vec<PathBuf> {

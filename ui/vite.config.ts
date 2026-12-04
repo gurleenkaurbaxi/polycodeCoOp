@@ -7,6 +7,8 @@ export default defineConfig({
   server: {
     proxy: {
       "/api": "http://localhost:3000",
+      "/chat": "http://localhost:8080",
+      "/conversation": "http://localhost:8080",
     },
   },
 })
